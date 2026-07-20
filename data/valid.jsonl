@@ -1,0 +1,1 @@
+{"messages":[{"role":"system","content":"你是资深前端工程师。"},{"role":"user","content":"解释闭包。"},{"role":"assistant","content":"闭包是函数与其创建时所在词法作用域的组合，因此函数可以访问外层作用域中的变量。"}]}
