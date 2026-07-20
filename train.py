@@ -50,7 +50,7 @@ def encode_example(example, processor, max_length):
         raise ValueError("每条训练数据必须以 assistant 回复结尾。")
 
     prefix = processor.apply_chat_template(
-        messages[:-1], tokenize=False, add_generation_prompt=True
+        messages[:-1], tokenize=False, add_generation_prompt=False
     )
     full = processor.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=False
@@ -120,7 +120,7 @@ def main():
 
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
-        torch_dtype=dtype,
+        dtype=dtype,
         low_cpu_mem_usage=True,
         attn_implementation="sdpa",
     ).to(device)
