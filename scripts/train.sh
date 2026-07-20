@@ -14,9 +14,9 @@ args=(
   # 单卡或单机每步样本数
   --batch-size 1
   # 总训练步数
-  --steps 50
+  --steps 300
   # LoRA 参数学习率
-  --learning-rate 2e-5
+  --learning-rate 1e-4
   # 每条对话的最大 token 数
   --max-length 512
   # LoRA 低秩矩阵的秩
