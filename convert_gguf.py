@@ -1,0 +1,160 @@
+import argparse
+import json
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+
+def parse_args():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--model-dir",
+        type=Path,
+        default=PROJECT_ROOT / "merged/gemma4-12b-it",
+    )
+    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "gguf")
+    parser.add_argument(
+        "--llama-cpp-dir",
+        type=Path,
+        default=PROJECT_ROOT.parent / "llama.cpp",
+    )
+    parser.add_argument("--quantization", default="Q4_K_M")
+    parser.add_argument("--outtype", choices=("f16", "bf16"), default="f16")
+    parser.add_argument("--skip-mmproj", action="store_true")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    return parser.parse_args()
+
+
+def run(command):
+    print(shlex.join(map(str, command)), flush=True)
+    subprocess.run(command, check=True)
+
+
+def read_architecture(model_dir):
+    config_path = model_dir / "config.json"
+    if not config_path.is_file():
+        raise FileNotFoundError(f"未找到模型配置：{config_path}")
+    config = json.loads(config_path.read_text())
+    architectures = config.get("architectures") or []
+    if not architectures:
+        raise ValueError("config.json 未声明 architectures。")
+    return architectures[0]
+
+
+def assert_converter_supports(converter, architecture):
+    result = subprocess.run(
+        [sys.executable, converter, "--print-supported-models"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    if architecture not in result.stdout + result.stderr:
+        raise ValueError(f"当前 llama.cpp 不支持模型架构：{architecture}")
+
+
+def find_quantizer(root):
+    names = ("llama-quantize", "llama-quantize.exe")
+    for directory in (root / "build/bin", root):
+        for name in names:
+            path = directory / name
+            if path.is_file():
+                return path
+    raise FileNotFoundError("未找到 llama-quantize。")
+
+
+def build_quantizer(root):
+    if shutil.which("cmake") is None:
+        raise FileNotFoundError("未找到 cmake，无法构建 llama-quantize。")
+    configure = ["cmake", "-S", root, "-B", root / "build"]
+    if platform.system() == "Darwin":
+        configure.append("-DGGML_METAL=ON")
+    run(configure)
+    run(["cmake", "--build", root / "build", "--target", "llama-quantize", "--parallel"])
+    return find_quantizer(root)
+
+
+def get_quantizer(root):
+    try:
+        return find_quantizer(root)
+    except FileNotFoundError:
+        return build_quantizer(root)
+
+
+def reset_output(path, minimum_size, force):
+    if not path.exists():
+        return True
+    if path.stat().st_size < minimum_size or force:
+        path.unlink()
+        return True
+    return False
+
+
+def convert(converter, model_dir, output_path, outtype, mmproj=False, dry_run=False):
+    command = [
+        sys.executable,
+        converter,
+        model_dir,
+        "--outfile",
+        output_path,
+        "--outtype",
+        outtype,
+        "--use-temp-file",
+    ]
+    if mmproj:
+        command.append("--mmproj")
+    if dry_run:
+        command.append("--dry-run")
+    run(command)
+    if not dry_run and (not output_path.is_file() or output_path.stat().st_size == 0):
+        raise RuntimeError(f"转换器未生成输出文件：{output_path}")
+
+
+def main():
+    args = parse_args()
+    model_dir = args.model_dir.resolve()
+    output_dir = args.output_dir.resolve()
+    llama_cpp_dir = args.llama_cpp_dir.resolve()
+    converter = llama_cpp_dir / "convert_hf_to_gguf.py"
+
+    if not model_dir.is_dir():
+        raise FileNotFoundError(f"未找到合并后的模型：{model_dir}")
+    if not converter.is_file():
+        raise FileNotFoundError(f"未找到转换器：{converter}")
+
+    architecture = read_architecture(model_dir)
+    assert_converter_supports(converter, architecture)
+    stem = "gemma4-12b"
+    f16_model = output_dir / f"{stem}-{args.outtype}.gguf"
+    mmproj_model = output_dir / f"mmproj-{stem}-{args.outtype}.gguf"
+    quantized = output_dir / f"{stem}-{args.quantization.lower()}.gguf"
+
+    if args.dry_run:
+        convert(converter, model_dir, f16_model, args.outtype, dry_run=True)
+        if not args.skip_mmproj:
+            convert(converter, model_dir, mmproj_model, args.outtype, mmproj=True, dry_run=True)
+        return
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if reset_output(f16_model, 10 * 1024**3, args.force):
+        convert(converter, model_dir, f16_model, args.outtype)
+
+    if not args.skip_mmproj and reset_output(mmproj_model, 1024**2, args.force):
+        convert(converter, model_dir, mmproj_model, args.outtype, mmproj=True)
+
+    if reset_output(quantized, 1024**3, args.force):
+        run([get_quantizer(llama_cpp_dir), f16_model, quantized, args.quantization])
+
+    print(quantized)
+    if not args.skip_mmproj:
+        print(mmproj_model)
+
+
+if __name__ == "__main__":
+    main()
