@@ -27,7 +27,6 @@ def parse_args():
     parser.add_argument("--quantization", default="Q4_K_M")
     parser.add_argument("--outtype", choices=("f16", "bf16"), default="f16")
     parser.add_argument("--skip-mmproj", action="store_true")
-    parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 
@@ -87,13 +86,15 @@ def get_quantizer(root):
         return build_quantizer(root)
 
 
-def reset_output(path, minimum_size, force):
-    if not path.exists():
-        return True
-    if path.stat().st_size < minimum_size or force:
-        path.unlink()
-        return True
-    return False
+def prepare_output_dir(output_dir, model_dir, llama_cpp_dir):
+    protected_paths = (model_dir, llama_cpp_dir)
+    if any(output_dir == path or output_dir in path.parents for path in protected_paths):
+        raise ValueError("输出目录不能是模型目录、llama.cpp 目录或它们的父目录。")
+    if output_dir.exists():
+        if not output_dir.is_dir():
+            raise ValueError(f"输出路径不是目录：{output_dir}")
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True)
 
 
 def convert(converter, model_dir, output_path, outtype, mmproj=False, dry_run=False):
@@ -141,15 +142,13 @@ def main():
             convert(converter, model_dir, mmproj_model, args.outtype, mmproj=True, dry_run=True)
         return
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    if reset_output(f16_model, 10 * 1024**3, args.force):
-        convert(converter, model_dir, f16_model, args.outtype)
+    prepare_output_dir(output_dir, model_dir, llama_cpp_dir)
+    convert(converter, model_dir, f16_model, args.outtype)
 
-    if not args.skip_mmproj and reset_output(mmproj_model, 1024**2, args.force):
+    if not args.skip_mmproj:
         convert(converter, model_dir, mmproj_model, args.outtype, mmproj=True)
 
-    if reset_output(quantized, 1024**3, args.force):
-        run([get_quantizer(llama_cpp_dir), f16_model, quantized, args.quantization])
+    run([get_quantizer(llama_cpp_dir), f16_model, quantized, args.quantization])
 
     print(quantized)
     if not args.skip_mmproj:
