@@ -1,3 +1,5 @@
 adapters/*
 gguf/*
 merged/*
+.DS_Store
+.vscode/

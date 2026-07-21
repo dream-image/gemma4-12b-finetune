@@ -1,0 +1,58 @@
+{
+  "format": {
+    "top_level": {
+      "messages": "array"
+    },
+    "message_fields": [
+      "role",
+      "content"
+    ],
+    "allowed_role_orders": [
+      [
+        "system",
+        "user",
+        "assistant"
+      ],
+      [
+        "user",
+        "assistant"
+      ]
+    ]
+  },
+  "source": "kwaiseller_platform_dataset_final_v4 2.zip",
+  "splits": {
+    "train": {
+      "split": "train",
+      "records": 4270,
+      "errors": [],
+      "role_patterns": {
+        "system -> user -> assistant": 4270
+      },
+      "duplicate_user_groups": 0
+    },
+    "validation": {
+      "split": "validation",
+      "records": 469,
+      "errors": [],
+      "role_patterns": {
+        "system -> user -> assistant": 469
+      },
+      "duplicate_user_groups": 0
+    },
+    "test": {
+      "split": "test",
+      "records": 943,
+      "errors": [],
+      "role_patterns": {
+        "system -> user -> assistant": 943
+      },
+      "duplicate_user_groups": 0
+    }
+  },
+  "cross_split_user_overlap": {
+    "train_validation": 0,
+    "train_test": 0,
+    "validation_test": 0
+  },
+  "all_valid": true
+}

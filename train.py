@@ -108,9 +108,15 @@ def save_adapter(model, processor, directory):
 def main():
     args = parse_args()
     train_file = args.data_dir / "train.jsonl"
+    validation_file = args.data_dir / "validation.jsonl"
     test_file = args.data_dir / "test.jsonl"
-    if not train_file.is_file() or not test_file.is_file():
-        raise FileNotFoundError("data-dir 中必须包含 train.jsonl 和 test.jsonl。")
+    missing_files = [
+        path.name
+        for path in (train_file, validation_file, test_file)
+        if not path.is_file()
+    ]
+    if missing_files:
+        raise FileNotFoundError(f"data-dir 中缺少文件：{', '.join(missing_files)}。")
 
     device, dtype = get_device()
     processor = AutoProcessor.from_pretrained(args.model)
@@ -141,13 +147,22 @@ def main():
 
     dataset = load_dataset(
         "json",
-        data_files={"train": str(train_file), "test": str(test_file)},
+        data_files={
+            "train": str(train_file),
+            "validation": str(validation_file),
+            "test": str(test_file),
+        },
     )
     encode = lambda example: encode_example(example, processor, args.max_length)
     train_data = dataset["train"].map(encode, remove_columns=dataset["train"].column_names)
+    validation_data = dataset["validation"].map(
+        encode,
+        remove_columns=dataset["validation"].column_names,
+    )
     test_data = dataset["test"].map(encode, remove_columns=dataset["test"].column_names)
     collator = lambda features: collate(features, tokenizer.pad_token_id)
     train_loader = DataLoader(train_data, batch_size=args.batch_size, shuffle=True, collate_fn=collator)
+    validation_loader = DataLoader(validation_data, batch_size=args.batch_size, collate_fn=collator)
     test_loader = DataLoader(test_data, batch_size=args.batch_size, collate_fn=collator)
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
@@ -162,7 +177,7 @@ def main():
             optimizer.step()
 
             if step % args.eval_every == 0 or step == args.steps:
-                validation_loss = evaluate(model, test_loader, device)
+                validation_loss = evaluate(model, validation_loader, device)
                 print(f"step={step} train_loss={loss.float().item():.4f} validation_loss={validation_loss:.4f}")
                 if validation_loss < best_loss:
                     best_loss = validation_loss
@@ -175,6 +190,8 @@ def main():
         raise
 
     save_adapter(model, processor, args.output_dir)
+    test_loss = evaluate(model, test_loader, device)
+    print(f"final_test_loss={test_loss:.4f}")
 
 
 if __name__ == "__main__":
