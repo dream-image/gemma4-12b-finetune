@@ -7,6 +7,7 @@ export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-/tmp/gemma4-finetune-ve
 
 model="${GEMINI_PRETRAIN:-google/gemma-4-12b-it}"
 data_dir="${GEMINI_DATA_IN1:-$root_dir/data}"
+nproc_per_node="${GEMINI_NPROC_PER_NODE:-2}"
 if [[ -n "${GEMINI_DATA_OUT:-}" ]]; then
   output_dir="$GEMINI_DATA_OUT/gemma4-12b-peft"
 else
@@ -20,7 +21,7 @@ args=(
   --data-dir "$data_dir"
   # 标准 PEFT LoRA 的输出目录
   --output-dir "$output_dir"
-  # 单卡或单机每步样本数
+  # 每张卡每步样本数；全局 batch size = batch-size * GEMINI_NPROC_PER_NODE
   --batch-size 1
   # 总训练步数
   --steps 300
@@ -32,10 +33,10 @@ args=(
   --lora-rank 8
   # LoRA 缩放系数
   --lora-alpha 16
-  # 每隔多少步评估测试集
+  # 每隔多少步评估验证集
   --eval-every 10
   # 每隔多少步保存可恢复的 LoRA 检查点
   --save-every 10
 )
 
-exec uv run --locked python train.py "${args[@]}"
+exec uv run --locked torchrun --nproc_per_node "$nproc_per_node" train.py "${args[@]}"
