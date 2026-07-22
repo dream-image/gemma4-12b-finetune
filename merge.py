@@ -1,4 +1,5 @@
 import argparse
+import os
 import shutil
 from pathlib import Path
 
@@ -8,20 +9,27 @@ from transformers import AutoModelForCausalLM, AutoProcessor
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_MODEL = os.environ.get("GEMINI_PRETRAIN", "google/gemma-4-12b-it")
+if output_root := os.environ.get("GEMINI_DATA_OUT"):
+    DEFAULT_ADAPTER_DIR = Path(output_root) / "gemma4-12b-peft/best"
+    DEFAULT_OUTPUT_DIR = Path(output_root) / "merged/gemma4-12b-it"
+else:
+    DEFAULT_ADAPTER_DIR = PROJECT_ROOT / "adapters/gemma4-12b-peft/best"
+    DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "merged/gemma4-12b-it"
 
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", default="google/gemma-4-12b-it")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument(
         "--adapter-dir",
         type=Path,
-        default=PROJECT_ROOT / "adapters/gemma4-12b-peft/best",
+        default=DEFAULT_ADAPTER_DIR,
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=PROJECT_ROOT / "merged/gemma4-12b-it",
+        default=DEFAULT_OUTPUT_DIR,
     )
     parser.add_argument("--max-shard-size", default="5GB")
     return parser.parse_args()

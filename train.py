@@ -1,5 +1,6 @@
 import argparse
 import itertools
+import os
 from pathlib import Path
 
 import torch
@@ -7,6 +8,15 @@ from datasets import load_dataset
 from peft import LoraConfig, TaskType, get_peft_model
 from torch.utils.data import DataLoader
 from transformers import AutoModelForCausalLM, AutoProcessor
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+DEFAULT_MODEL = os.environ.get("GEMINI_PRETRAIN", "google/gemma-4-12b-it")
+DEFAULT_DATA_DIR = Path(os.environ.get("GEMINI_DATA_IN1", PROJECT_ROOT / "data"))
+if output_root := os.environ.get("GEMINI_DATA_OUT"):
+    DEFAULT_OUTPUT_DIR = Path(output_root) / "gemma4-12b-peft"
+else:
+    DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "adapters/gemma4-12b-peft"
 
 
 TARGET_MODULES = [
@@ -22,9 +32,9 @@ TARGET_MODULES = [
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", required=True)
-    parser.add_argument("--data-dir", type=Path, required=True)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--steps", type=int, default=100)
     parser.add_argument("--learning-rate", type=float, default=2e-5)

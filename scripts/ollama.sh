@@ -2,11 +2,12 @@
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+artifact_root="${GEMINI_DATA_OUT:-$root_dir}"
 model_name="gemma4-12b-finetuned:f16"
 old_model_name="gemma4-12b-finetuned:vision-f16"
-text_model="$root_dir/gguf/gemma4-12b-f16.gguf"
-mmproj_model="$root_dir/gguf/mmproj-gemma4-12b-f16.gguf"
-vision_dir="$root_dir/gguf/ollama-vision-f16"
+text_model="$artifact_root/gguf/gemma4-12b-f16.gguf"
+mmproj_model="$artifact_root/gguf/mmproj-gemma4-12b-f16.gguf"
+vision_dir="$artifact_root/gguf/ollama-vision-f16"
 modelfile="$vision_dir/Modelfile"
 
 if ! command -v ollama >/dev/null; then

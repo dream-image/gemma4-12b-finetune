@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import platform
 import shlex
 import shutil
@@ -9,6 +10,12 @@ from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
+if output_root := os.environ.get("GEMINI_DATA_OUT"):
+    DEFAULT_MODEL_DIR = Path(output_root) / "merged/gemma4-12b-it"
+    DEFAULT_OUTPUT_DIR = Path(output_root) / "gguf"
+else:
+    DEFAULT_MODEL_DIR = PROJECT_ROOT / "merged/gemma4-12b-it"
+    DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "gguf"
 
 
 def parse_args():
@@ -16,9 +23,9 @@ def parse_args():
     parser.add_argument(
         "--model-dir",
         type=Path,
-        default=PROJECT_ROOT / "merged/gemma4-12b-it",
+        default=DEFAULT_MODEL_DIR,
     )
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "gguf")
+    parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument(
         "--llama-cpp-dir",
         type=Path,
