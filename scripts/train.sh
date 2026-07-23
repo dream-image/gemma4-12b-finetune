@@ -48,9 +48,7 @@ args=(
   --save-every 10
 )
 
-if python3 -m pip show bitsandbytes >/dev/null 2>&1; then
-  python3 -m pip uninstall -y bitsandbytes
-fi
+bash "$root_dir/scripts/preflight.sh"
 
 mkdir -p "$output_dir"
 python3 -m torch.distributed.run \
