@@ -125,6 +125,8 @@ python3 train.py \
 
 旧版代码在 CPU 读取权重后通过 `.to(device)` 逐个转入 Orion GPU，传输速度约 31MB/s。2026-07-24 已改为在 CUDA 环境中通过 `device_map` 直接加载到 GPU，并增加加载前后的进度日志。MPS 环境仍保留 `.to(device)`。
 
+Gemma 4 的视觉和音频模块使用 PEFT 不支持的 `Gemma4ClippableLinear`。LoRA 仅注入 `language_model` 下的标准 `torch.nn.Linear`，不会修改视觉和音频模块。
+
 当前模型文件为 9.6GB，6GB GPU 不足。
 
 资源要求：
@@ -138,7 +140,7 @@ Gemma 4 12B FP16 LoRA：至少 48GB GPU
 
 ## 离线训练启动命令
 
-资源选择 `B1.2xlarge`。训练脚本会自动解析模型和数据挂载子目录、删除不兼容的 `bitsandbytes`，并按可见 GPU 数启动 DDP。
+资源选择 `B1.2xlarge`。训练脚本会自动解析模型和数据挂载子目录、删除不兼容的 `bitsandbytes` 和 `torchaudio`，并按可见 GPU 数启动 DDP。
 
 ```bash
 set -euo pipefail

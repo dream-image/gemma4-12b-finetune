@@ -1,5 +1,6 @@
 import argparse
 import os
+import re
 from pathlib import Path
 
 import torch
@@ -20,15 +21,10 @@ else:
     DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "adapters/gemma4-12b-peft"
 
 
-TARGET_MODULES = [
-    "q_proj",
-    "k_proj",
-    "v_proj",
-    "o_proj",
-    "gate_proj",
-    "up_proj",
-    "down_proj",
-]
+LORA_TARGET_PATTERN = (
+    r"(?:.*\.)?language_model\..*\."
+    r"(?:q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)"
+)
 
 
 def parse_args():
@@ -72,6 +68,25 @@ def is_main_process(rank):
 def rank0_print(rank, *args, **kwargs):
     if is_main_process(rank):
         print(*args, **kwargs)
+
+
+def validate_lora_targets(model, rank):
+    pattern = re.compile(LORA_TARGET_PATTERN)
+    targets = [
+        (name, module)
+        for name, module in model.named_modules()
+        if pattern.fullmatch(name)
+    ]
+    if not targets:
+        raise ValueError("未找到 Gemma 4 language_model 的 LoRA 目标层。")
+    unsupported = [
+        f"{name} ({type(module).__name__})"
+        for name, module in targets
+        if not isinstance(module, torch.nn.Linear)
+    ]
+    if unsupported:
+        raise TypeError(f"LoRA 目标层类型不受支持：{', '.join(unsupported[:5])}")
+    rank0_print(rank, f"LoRA target modules: {len(targets)}", flush=True)
 
 
 class DistributedEvalSampler(Sampler):
@@ -201,6 +216,7 @@ def run_training(distributed, rank, local_rank, world_size):
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
+    validate_lora_targets(model, rank)
     model = get_peft_model(
         model,
         LoraConfig(
@@ -208,7 +224,7 @@ def run_training(distributed, rank, local_rank, world_size):
             r=args.lora_rank,
             lora_alpha=args.lora_alpha,
             lora_dropout=0.05,
-            target_modules=TARGET_MODULES,
+            target_modules=LORA_TARGET_PATTERN,
         ),
     )
     if distributed:

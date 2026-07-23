@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+if [ -z "${BASH_VERSION:-}" ]; then
+  exec bash "$0" "$@"
+fi
 set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -48,9 +51,12 @@ args=(
   --save-every 10
 )
 
-bash "$root_dir/scripts/preflight.sh"
+bash "$root_dir/scripts/preflight.sh" \
+  "$model" \
+  "$data_dir" \
+  "$output_dir" \
+  "$nproc_per_node"
 
-mkdir -p "$output_dir"
 python3 -m torch.distributed.run \
   --nproc_per_node "$nproc_per_node" \
   train.py "${args[@]}" \
