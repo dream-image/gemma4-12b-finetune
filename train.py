@@ -7,7 +7,7 @@ import torch.distributed as dist
 from datasets import load_dataset
 from peft import LoraConfig, TaskType, get_peft_model
 from torch.nn.parallel import DistributedDataParallel
-from torch.utils.data import DataLoader, DistributedSampler
+from torch.utils.data import DataLoader, DistributedSampler, Sampler
 from transformers import AutoModelForCausalLM, AutoProcessor
 
 
@@ -74,6 +74,20 @@ def rank0_print(rank, *args, **kwargs):
         print(*args, **kwargs)
 
 
+class DistributedEvalSampler(Sampler):
+    def __init__(self, dataset, num_replicas, rank):
+        self.dataset = dataset
+        self.num_replicas = num_replicas
+        self.rank = rank
+
+    def __iter__(self):
+        return iter(range(self.rank, len(self.dataset), self.num_replicas))
+
+    def __len__(self):
+        remaining = len(self.dataset) - self.rank
+        return max(0, (remaining + self.num_replicas - 1) // self.num_replicas)
+
+
 def get_device(local_rank=None):
     if torch.cuda.is_available():
         index = local_rank if local_rank is not None else 0
@@ -129,12 +143,13 @@ def move_to_device(batch, device):
 
 
 def evaluate(model, loader, device):
-    model.eval()
+    evaluation_model = model.module if isinstance(model, DistributedDataParallel) else model
+    evaluation_model.eval()
     total_loss = 0.0
     total_batches = 0
     with torch.no_grad():
         for batch in loader:
-            loss = model(**move_to_device(batch, device)).loss
+            loss = evaluation_model(**move_to_device(batch, device)).loss
             total_loss += loss.float().item()
             total_batches += 1
     if dist.is_available() and dist.is_initialized():
@@ -152,8 +167,7 @@ def save_adapter(model, processor, directory):
     processor.save_pretrained(directory)
 
 
-def main():
-    distributed, rank, local_rank, world_size = setup_distributed()
+def run_training(distributed, rank, local_rank, world_size):
     args = parse_args()
     train_file = args.data_dir / "train.jsonl"
     validation_file = args.data_dir / "validation.jsonl"
@@ -172,12 +186,18 @@ def main():
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
 
+    device_map = {"": device} if device.type == "cuda" else None
+    rank0_print(rank, f"loading model directly on {device}", flush=True)
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         dtype=dtype,
         low_cpu_mem_usage=True,
         attn_implementation="sdpa",
-    ).to(device)
+        device_map=device_map,
+    )
+    if device.type != "cuda":
+        model = model.to(device)
+    rank0_print(rank, "model loaded", flush=True)
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
     model.enable_input_require_grads()
@@ -221,8 +241,8 @@ def main():
 
     collator = lambda features: collate(features, tokenizer.pad_token_id)
     train_sampler = DistributedSampler(train_data, num_replicas=world_size, rank=rank, shuffle=True) if distributed else None
-    validation_sampler = DistributedSampler(validation_data, num_replicas=world_size, rank=rank, shuffle=False) if distributed else None
-    test_sampler = DistributedSampler(test_data, num_replicas=world_size, rank=rank, shuffle=False) if distributed else None
+    validation_sampler = DistributedEvalSampler(validation_data, world_size, rank) if distributed else None
+    test_sampler = DistributedEvalSampler(test_data, world_size, rank) if distributed else None
     train_loader = DataLoader(
         train_data,
         batch_size=args.batch_size,
@@ -284,9 +304,6 @@ def main():
         if is_main_process(rank):
             save_adapter(model, processor, args.output_dir / "interrupted")
         raise
-    finally:
-        if distributed:
-            dist.barrier()
 
     if is_main_process(rank):
         save_adapter(model, processor, args.output_dir)
@@ -294,7 +311,14 @@ def main():
         dist.barrier()
     test_loss = evaluate(model, test_loader, device)
     rank0_print(rank, f"final_test_loss={test_loss:.4f}")
-    cleanup_distributed()
+
+
+def main():
+    distributed, rank, local_rank, world_size = setup_distributed()
+    try:
+        run_training(distributed, rank, local_rank, world_size)
+    finally:
+        cleanup_distributed()
 
 
 if __name__ == "__main__":

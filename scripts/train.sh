@@ -3,11 +3,20 @@ set -euo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root_dir"
-export UV_PROJECT_ENVIRONMENT="${UV_PROJECT_ENVIRONMENT:-/tmp/gemma4-finetune-venv}"
+export PYTHONUNBUFFERED=1
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 
-model="${GEMINI_PRETRAIN:-google/gemma-4-12b-it}"
-data_dir="${GEMINI_DATA_IN1:-$root_dir/data}"
-nproc_per_node="${GEMINI_NPROC_PER_NODE:-2}"
+model="${GEMINI_MODEL_PATH:-${GEMINI_PRETRAIN:-google/gemma-4-12b-it}}"
+if [[ -d "$model/gemma-4-E2B-it" ]]; then
+  model="$model/gemma-4-E2B-it"
+fi
+
+data_dir="${GEMINI_DATA_DIR:-${GEMINI_DATA_IN1:-$root_dir/data}}"
+if [[ -d "$data_dir/data" ]]; then
+  data_dir="$data_dir/data"
+fi
+
+nproc_per_node="${GEMINI_NPROC_PER_NODE:-$(python3 -c 'import torch; print(max(torch.cuda.device_count(), 1))')}"
 if [[ -n "${GEMINI_DATA_OUT:-}" ]]; then
   output_dir="$GEMINI_DATA_OUT/gemma4-12b-peft"
 else
@@ -35,8 +44,16 @@ args=(
   --lora-alpha 16
   # 每隔多少步评估验证集
   --eval-every 10
-  # 每隔多少步保存可恢复的 LoRA 检查点
+  # 每隔多少步保存 LoRA 检查点
   --save-every 10
 )
 
-exec uv run --locked torchrun --nproc_per_node "$nproc_per_node" train.py "${args[@]}"
+if python3 -m pip show bitsandbytes >/dev/null 2>&1; then
+  python3 -m pip uninstall -y bitsandbytes
+fi
+
+mkdir -p "$output_dir"
+python3 -m torch.distributed.run \
+  --nproc_per_node "$nproc_per_node" \
+  train.py "${args[@]}" \
+  2>&1 | tee "$output_dir/train.log"
