@@ -1,0 +1,11 @@
+FROM /Users/hanyuye/models/finetuned/gemma4-e2b-toolcall-r16-f16.gguf
+TEMPLATE "{{ if .System }}<|turn>system
+{{ .System }}<turn|>
+{{ end }}{{ range .Messages }}<|turn>{{ .Role }}
+{{ .Content }}<turn|>
+{{ end }}<|turn>model
+"
+PARAMETER temperature 0
+PARAMETER top_p 1
+PARAMETER num_predict 256
+PARAMETER stop "<turn|>"

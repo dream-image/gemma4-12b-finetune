@@ -1,0 +1,55 @@
+{
+  "source_data_dir": "data",
+  "output_dir": "data_student/qwen2.5-1.5b-distill-v1",
+  "teacher_model": "gemma4-e2b-toolcall-r16:f16",
+  "teacher_examples": 0,
+  "teacher_variants": 2,
+  "teacher_stats": {},
+  "negative_repeats": 8,
+  "train": {
+    "total": 4280,
+    "kinds": {
+      "tool": 3335,
+      "text_or_clarify": 945
+    },
+    "tools": {
+      "get_ai_opportunity_products": 1377,
+      "create_live_plan": 855,
+      "schedule_assistant_task": 563,
+      "favorite_opportunity_product": 198,
+      "dayjs": 180,
+      "publish_same_product": 162
+    }
+  },
+  "validation": {
+    "total": 469,
+    "kinds": {
+      "tool": 366,
+      "text_or_clarify": 103
+    },
+    "tools": {
+      "get_ai_opportunity_products": 153,
+      "create_live_plan": 95,
+      "schedule_assistant_task": 58,
+      "favorite_opportunity_product": 22,
+      "dayjs": 20,
+      "publish_same_product": 18
+    }
+  },
+  "test_copied_only": {
+    "total": 943,
+    "kinds": {
+      "tool": 723,
+      "text_or_clarify": 220
+    },
+    "tools": {
+      "get_ai_opportunity_products": 300,
+      "create_live_plan": 180,
+      "schedule_assistant_task": 123,
+      "favorite_opportunity_product": 45,
+      "dayjs": 40,
+      "publish_same_product": 35
+    }
+  },
+  "test_leakage_policy": "data/test.jsonl is copied only because train.py requires it; it is never used for teacher expansion or training sample generation."
+}

@@ -19,7 +19,7 @@ from datasets import load_dataset
 from peft import LoraConfig, TaskType, get_peft_model
 from torch.nn.parallel import DistributedDataParallel
 from torch.utils.data import DataLoader, DistributedSampler, Sampler
-from transformers import AutoModelForCausalLM, AutoProcessor
+from transformers import AutoModelForCausalLM, AutoProcessor, AutoTokenizer
 
 # TensorBoard 只负责可视化，不应该成为训练的强制依赖。
 # 环境没有安装 tensorboard 时仍保留控制台和 metrics.jsonl 两种完整指标输出。
@@ -31,18 +31,26 @@ except ImportError:
 
 # 默认路径优先读取 VirtAI 挂载变量，便于同一份代码同时运行在云端和本地。
 PROJECT_ROOT = Path(__file__).resolve().parent
-DEFAULT_MODEL = os.environ.get("GEMINI_PRETRAIN", "google/gemma-4-12b-it")
+LOCAL_MODEL = Path("/Users/hanyuye/models/base/gemma-4-E2B-it")
+DEFAULT_MODEL = os.environ.get(
+    "GEMINI_PRETRAIN",
+    str(LOCAL_MODEL) if LOCAL_MODEL.is_dir() else "google/gemma-4-12b-it",
+)
 DEFAULT_DATA_DIR = Path(os.environ.get("GEMINI_DATA_IN1", PROJECT_ROOT / "data"))
 if output_root := os.environ.get("GEMINI_DATA_OUT"):
-    DEFAULT_OUTPUT_DIR = Path(output_root) / "gemma4-12b-peft"
+    DEFAULT_OUTPUT_DIR = Path(output_root) / "gemma4-e2b-toolcall-r16"
 else:
-    DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "adapters/gemma4-12b-peft"
+    DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "adapters/gemma4-e2b-toolcall-r16"
 
 
 # 只给语言模型的注意力层和前馈层注入 LoRA。
 # Gemma 4 可能还包含其他模态模块，使用完整路径约束可避免误改非语言模块。
 LORA_TARGET_PATTERN = (
     r"(?:.*\.)?language_model\..*\."
+    r"(?:q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)"
+)
+GENERIC_LORA_TARGET_PATTERN = (
+    r"(?:.*\.)?"
     r"(?:q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)"
 )
 
@@ -55,20 +63,21 @@ def parse_args():
     parser.add_argument("--data-dir", type=Path, default=DEFAULT_DATA_DIR)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     # 训练和评估分开设置 batch，便于分别控制反向传播和纯前向的显存峰值。
-    parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--eval-batch-size", type=int, default=4)
+    parser.add_argument("--batch-size", type=int, default=2)
+    parser.add_argument("--eval-batch-size", type=int, default=2)
     # DataLoader 子进程在 CPU 侧提前准备 batch，减少 GPU 等待数据的时间。
     parser.add_argument("--num-workers", type=int, default=2)
     # 训练规模与学习率。
-    parser.add_argument("--steps", type=int, default=100)
+    parser.add_argument("--steps", type=int, default=1500)
     parser.add_argument("--learning-rate", type=float, default=2e-5)
     parser.add_argument("--max-length", type=int, default=1024)
     # LoRA 容量参数。
-    parser.add_argument("--lora-rank", type=int, default=8)
-    parser.add_argument("--lora-alpha", type=int, default=16)
+    parser.add_argument("--lora-rank", type=int, default=16)
+    parser.add_argument("--lora-alpha", type=int, default=32)
+    parser.add_argument("--lora-target-pattern", default="auto")
     # 普通日志便宜，可以高频输出；评估、保存和全量诊断开销更大，单独控制频率。
-    parser.add_argument("--eval-every", type=int, default=25)
-    parser.add_argument("--save-every", type=int, default=25)
+    parser.add_argument("--eval-every", type=int, default=100)
+    parser.add_argument("--save-every", type=int, default=100)
     parser.add_argument("--log-every", type=int, default=1)
     parser.add_argument("--diagnostics-every", type=int, default=10)
     # checkpointing 用计算换显存。24 GB 单卡的 batch=4 已实测可运行，因此默认关闭以提速；
@@ -197,12 +206,18 @@ def reset_peak_memory_stats(device):
         pass
 
 
+def metric_dtype(device):
+    """MPS 不支持 float64，指标聚合在本地 Apple Silicon 上退到 float32。"""
+    return torch.float32 if device.type == "mps" else torch.float64
+
+
 def reduce_sum(values, device):
     """跨进程求和样本、token 和 loss，用于生成全局训练指标。"""
+    dtype = metric_dtype(device)
     if isinstance(values, torch.Tensor):
-        tensor = values.detach().to(device=device, dtype=torch.float64)
+        tensor = values.detach().to(device=device, dtype=dtype)
     else:
-        tensor = torch.tensor(values, dtype=torch.float64, device=device)
+        tensor = torch.tensor(values, dtype=dtype, device=device)
     if dist.is_available() and dist.is_initialized():
         dist.all_reduce(tensor, op=dist.ReduceOp.SUM)
     return tensor.tolist()
@@ -212,7 +227,7 @@ def reduce_max(values, device):
     """跨进程取最长耗时；多卡一步的速度由最慢的进程决定。"""
     if not dist.is_available() or not dist.is_initialized():
         return [float(value) for value in values]
-    tensor = torch.tensor(values, dtype=torch.float64, device=device)
+    tensor = torch.tensor(values, dtype=metric_dtype(device), device=device)
     dist.all_reduce(tensor, op=dist.ReduceOp.MAX)
     return tensor.tolist()
 
@@ -378,16 +393,54 @@ def package_version(package):
         return None
 
 
-def validate_lora_targets(model, rank):
+class ChatTemplateWrapper:
+    """统一 AutoProcessor 和 AutoTokenizer 的聊天模板接口。"""
+
+    def __init__(self, tokenizer):
+        self.tokenizer = tokenizer
+
+    def apply_chat_template(self, *args, **kwargs):
+        return self.tokenizer.apply_chat_template(*args, **kwargs)
+
+    def save_pretrained(self, directory):
+        return self.tokenizer.save_pretrained(directory)
+
+
+def load_chat_processor(model_name):
+    """Gemma 使用 AutoProcessor；Qwen 等纯文本模型回退到 AutoTokenizer。"""
+    try:
+        processor = AutoProcessor.from_pretrained(model_name)
+        if hasattr(processor, "tokenizer") and hasattr(processor, "apply_chat_template"):
+            return processor
+    except Exception:
+        pass
+    tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True)
+    return ChatTemplateWrapper(tokenizer)
+
+
+def infer_lora_target_pattern(model, requested):
+    """根据模型结构选择 LoRA 目标层。"""
+    if requested != "auto":
+        return requested
+    model_type = str(getattr(model.config, "model_type", "")).lower()
+    architectures = " ".join(getattr(model.config, "architectures", []) or []).lower()
+    if "qwen" in model_type or "qwen" in architectures:
+        return GENERIC_LORA_TARGET_PATTERN
+    if any(name.startswith("language_model.") or ".language_model." in name for name, _ in model.named_modules()):
+        return LORA_TARGET_PATTERN
+    return GENERIC_LORA_TARGET_PATTERN
+
+
+def validate_lora_targets(model, pattern_text, rank):
     """在注入 LoRA 前确认匹配层存在且全部为线性层。"""
-    pattern = re.compile(LORA_TARGET_PATTERN)
+    pattern = re.compile(pattern_text)
     targets = [
         (name, module)
         for name, module in model.named_modules()
         if pattern.fullmatch(name)
     ]
     if not targets:
-        raise ValueError("未找到 Gemma 4 language_model 的 LoRA 目标层。")
+        raise ValueError(f"未找到 LoRA 目标层，pattern={pattern_text}")
     unsupported = [
         f"{name} ({type(module).__name__})"
         for name, module in targets
@@ -395,7 +448,7 @@ def validate_lora_targets(model, rank):
     ]
     if unsupported:
         raise TypeError(f"LoRA 目标层类型不受支持：{', '.join(unsupported[:5])}")
-    rank0_print(rank, f"LoRA target modules: {len(targets)}", flush=True)
+    rank0_print(rank, f"LoRA target modules: {len(targets)} pattern={pattern_text}", flush=True)
     return len(targets)
 
 
@@ -513,14 +566,15 @@ def evaluate(model, loader, device):
     """在验证集或测试集上计算全量 loss、准确率和吞吐指标。"""
     evaluation_model = model.module if isinstance(model, DistributedDataParallel) else model
     evaluation_model.eval()
+    dtype = metric_dtype(device)
     totals = {
-        "loss_sum": torch.zeros((), dtype=torch.float64, device=device),
-        "samples": torch.zeros((), dtype=torch.float64, device=device),
-        "input_tokens": torch.zeros((), dtype=torch.float64, device=device),
-        "padded_capacity_tokens": torch.zeros((), dtype=torch.float64, device=device),
-        "target_tokens": torch.zeros((), dtype=torch.float64, device=device),
-        "correct_tokens": torch.zeros((), dtype=torch.float64, device=device),
-        "batches": torch.zeros((), dtype=torch.float64, device=device),
+        "loss_sum": torch.zeros((), dtype=dtype, device=device),
+        "samples": torch.zeros((), dtype=dtype, device=device),
+        "input_tokens": torch.zeros((), dtype=dtype, device=device),
+        "padded_capacity_tokens": torch.zeros((), dtype=dtype, device=device),
+        "target_tokens": torch.zeros((), dtype=dtype, device=device),
+        "correct_tokens": torch.zeros((), dtype=dtype, device=device),
+        "batches": torch.zeros((), dtype=dtype, device=device),
     }
     synchronize_device(device)
     started_at = time.perf_counter()
@@ -707,9 +761,8 @@ def run_training(distributed, rank, local_rank, world_size):
         **resource_metrics(device),
     )
 
-    # processor 同时提供 tokenizer 和 Gemma 聊天模板，必须与基座模型来自同一目录。
     processor_started_at = time.perf_counter()
-    processor = AutoProcessor.from_pretrained(args.model)
+    processor = load_chat_processor(args.model)
     tokenizer = processor.tokenizer
     if tokenizer.pad_token_id is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -755,7 +808,8 @@ def run_training(distributed, rank, local_rank, world_size):
         model.enable_input_require_grads()
     # 冻结基座权重，只注入并训练低秩 adapter，显著降低可训练参数和优化器状态占用。
     lora_setup_started_at = time.perf_counter()
-    lora_target_modules = validate_lora_targets(model, rank)
+    lora_target_pattern = infer_lora_target_pattern(model, args.lora_target_pattern)
+    lora_target_modules = validate_lora_targets(model, lora_target_pattern, rank)
     model = get_peft_model(
         model,
         LoraConfig(
@@ -763,7 +817,7 @@ def run_training(distributed, rank, local_rank, world_size):
             r=args.lora_rank,
             lora_alpha=args.lora_alpha,
             lora_dropout=0.05,
-            target_modules=LORA_TARGET_PATTERN,
+            target_modules=lora_target_pattern,
         ),
     )
     if distributed:
@@ -774,6 +828,7 @@ def run_training(distributed, rank, local_rank, world_size):
         logger.log(
             "model_ready",
             lora_target_modules=lora_target_modules,
+            lora_target_pattern=lora_target_pattern,
             lora_setup_seconds=time.perf_counter() - lora_setup_started_at,
             gradient_checkpointing=args.gradient_checkpointing,
             use_cache=False,

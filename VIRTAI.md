@@ -109,18 +109,22 @@ CUDA 张量计算已通过，PyTorch、CUDA 和 NCCL 可以正常加载。
 
 ## 训练验证
 
-验证命令：
+验证命令使用正式训练参数，输出目录与离线训练脚本保持一致：
 
 ```bash
 python3 train.py \
   --model "$GEMINI_PRETRAIN/gemma-4-E2B-it" \
   --data-dir "$GEMINI_DATA_IN1/data" \
-  --output-dir "${GEMINI_DATA_OUT:-/tmp}/gemma4-smoke" \
-  --batch-size 1 \
-  --steps 1 \
-  --max-length 128 \
-  --eval-every 1 \
-  --save-every 1
+  --output-dir "${GEMINI_DATA_OUT:-/tmp}/gemma4-e2b-toolcall-r16" \
+  --batch-size 2 \
+  --eval-batch-size 2 \
+  --steps 1500 \
+  --learning-rate 2e-5 \
+  --max-length 1024 \
+  --lora-rank 16 \
+  --lora-alpha 32 \
+  --eval-every 100 \
+  --save-every 100
 ```
 
 旧版代码在 CPU 读取权重后通过 `.to(device)` 逐个转入 Orion GPU，传输速度约 31MB/s。2026-07-24 已改为在 CUDA 环境中通过 `device_map` 直接加载到 GPU，并增加加载前后的进度日志。MPS 环境仍保留 `.to(device)`。
@@ -140,7 +144,7 @@ Gemma 4 12B FP16 LoRA：至少 48GB GPU
 
 ## 离线训练启动命令
 
-资源选择 `B1.2xlarge`。训练脚本会自动解析模型和数据挂载子目录、删除不兼容的 `bitsandbytes` 和 `torchaudio`，并按可见 GPU 数启动 DDP。
+资源选择 A800 80GB 单卡。训练脚本会自动解析模型和数据挂载子目录、删除不兼容的 `bitsandbytes` 和 `torchaudio`，并按可见 GPU 数启动 DDP。当前正式训练参数为 `batch_size=2`、`eval_batch_size=2`、`steps=1500`、`learning_rate=2e-5`、`max_length=1024`、`lora_rank=16`、`lora_alpha=32`，输出目录为 `gemma4-e2b-toolcall-r16`。
 
 ```bash
 set -euo pipefail

@@ -1,0 +1,176 @@
+{
+  "model": "gemma4-e2b-toolcall-r16:q2_k",
+  "total": 943,
+  "exact_match_rate": 0.0,
+  "valid_json_when_expected_rate": 0.0,
+  "json_exact_match_rate": 0.0,
+  "json_exact_ignore_limit_rate": 0.0,
+  "tool_name_exact_rate": 0.0,
+  "arguments_exact_rate": 0.0,
+  "category_exact_rate": 0.0,
+  "limit_exact_rate": 0.0,
+  "non_tool_false_call_rate": 0.0,
+  "tool_missing_rate": 1.0,
+  "wall_seconds_per_sample_mean": 5.197717644376947,
+  "wall_seconds_per_sample_p50": 6.3271801471710205,
+  "wall_seconds_per_sample_p95": 7.43491792678833,
+  "output_tokens_per_second": 41.84361531671497,
+  "prompt_tokens_per_second": 711.9630734555776,
+  "load_seconds_sum": 306.056277576,
+  "error_counts": {
+    "invalid_json": 723,
+    "other": 220
+  },
+  "per_tool": {
+    "get_ai_opportunity_products": {
+      "total": 300,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    },
+    "create_live_plan": {
+      "total": 180,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    },
+    "schedule_assistant_task": {
+      "total": 123,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    },
+    "dayjs": {
+      "total": 40,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    },
+    "publish_same_product": {
+      "total": 35,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    },
+    "favorite_opportunity_product": {
+      "total": 45,
+      "tool_name_exact_rate": 0.0,
+      "arguments_exact_rate": 0.0
+    }
+  },
+  "tool_confusion": [
+    {
+      "expected": "get_ai_opportunity_products",
+      "predicted": "<none>",
+      "count": 300
+    },
+    {
+      "expected": "create_live_plan",
+      "predicted": "<none>",
+      "count": 180
+    },
+    {
+      "expected": "schedule_assistant_task",
+      "predicted": "<none>",
+      "count": 123
+    },
+    {
+      "expected": "favorite_opportunity_product",
+      "predicted": "<none>",
+      "count": 45
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "<none>",
+      "count": 40
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "<none>",
+      "count": 35
+    }
+  ],
+  "field_accuracy": {
+    "category": {
+      "expected": 230,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "limit": {
+      "expected": 300,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "liveTitle": {
+      "expected": 180,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "date": {
+      "expected": 201,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "startTime": {
+      "expected": 180,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "duration": {
+      "expected": 191,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "scheduleType": {
+      "expected": 123,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "delay": {
+      "expected": 25,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "task": {
+      "expected": 123,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "executeAt": {
+      "expected": 28,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "recurrence": {
+      "expected": 70,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "action": {
+      "expected": 85,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "time": {
+      "expected": 21,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "productId": {
+      "expected": 35,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "profileId": {
+      "expected": 35,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "opportunityId": {
+      "expected": 45,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "itemId": {
+      "expected": 45,
+      "exact": 0,
+      "rate": 0.0
+    }
+  },
+  "predictions_path": "eval_results/business/20260728-144103-quant-matrix/gemma4-e2b-toolcall-r16_q2_k.business.predictions.jsonl"
+}

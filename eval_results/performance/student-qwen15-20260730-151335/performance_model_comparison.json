@@ -1,0 +1,34 @@
+[
+  {
+    "model": "student-qwen2.5-1.5b-toolcall-r16:q4_k_m",
+    "file_size_gb": 0.986,
+    "cold_load_p50": 0.984580958,
+    "cold_load_max": 0.998027541,
+    "ttft_p50": 0.15837526321411133,
+    "ttft_p95": 0.19309210777282715,
+    "wall_seconds_per_sample_mean": 0.7334140300750732,
+    "wall_seconds_per_sample_p50": 0.7204489707946777,
+    "wall_seconds_per_sample_p95": 0.79742431640625,
+    "output_tokens_per_second": 61.32573269117565,
+    "prompt_tokens_per_second": 1448.7600026917962,
+    "total_output_tokens": 350,
+    "error_rate": 0.0,
+    "timeout_rate": 0.0
+  },
+  {
+    "model": "student-qwen2.5-1.5b-toolcall-r16:iq4_xs",
+    "file_size_gb": 0.902,
+    "cold_load_p50": 1.00656325,
+    "cold_load_max": 1.040457125,
+    "ttft_p50": 0.15666818618774414,
+    "ttft_p95": 0.1720418930053711,
+    "wall_seconds_per_sample_mean": 0.5369882345199585,
+    "wall_seconds_per_sample_p50": 0.5220987796783447,
+    "wall_seconds_per_sample_p95": 0.6146092414855957,
+    "output_tokens_per_second": 65.818503108213,
+    "prompt_tokens_per_second": 1576.8009575482179,
+    "total_output_tokens": 250,
+    "error_rate": 0.0,
+    "timeout_rate": 0.0
+  }
+]

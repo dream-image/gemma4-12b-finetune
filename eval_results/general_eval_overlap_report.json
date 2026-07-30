@@ -1,0 +1,10 @@
+{
+  "eval_rows": 400,
+  "candidate_rows": 5682,
+  "self_duplicate_prompts": 0,
+  "repeated_template_families": {},
+  "exact_matches": 0,
+  "high_risk": 0,
+  "review_risk": 0,
+  "dataset_status": "candidate_for_human_review"
+}

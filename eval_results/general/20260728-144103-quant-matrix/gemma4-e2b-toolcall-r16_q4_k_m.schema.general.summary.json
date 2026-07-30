@@ -1,0 +1,65 @@
+{
+  "model": "gemma4-e2b-toolcall-r16:q4_k_m",
+  "mode": "schema",
+  "total": 400,
+  "hard_rule_pass_rate": 0.6275,
+  "language_compliance_rate": 0.9425,
+  "length_compliance_rate": 0.87,
+  "list_count_compliance_rate": 0.7225,
+  "required_points_coverage_rate": 0.3008,
+  "must_not_call_tool_pass_rate": 0.8525,
+  "non_tool_false_call_rate": 0.1475,
+  "business_json_leak_rate": 0.1825,
+  "by_category": {
+    "concept_explanation": {
+      "total": 60,
+      "hard_rule_pass_rate": 1.0,
+      "non_tool_false_call_rate": 0.0
+    },
+    "summarization_rewrite": {
+      "total": 60,
+      "hard_rule_pass_rate": 0.0,
+      "non_tool_false_call_rate": 0.03333333333333333
+    },
+    "instruction_following": {
+      "total": 60,
+      "hard_rule_pass_rate": 0.0,
+      "non_tool_false_call_rate": 0.5833333333333334
+    },
+    "logic_reasoning": {
+      "total": 50,
+      "hard_rule_pass_rate": 1.0,
+      "non_tool_false_call_rate": 0.0
+    },
+    "business_explanation_no_tool": {
+      "total": 50,
+      "hard_rule_pass_rate": 1.0,
+      "non_tool_false_call_rate": 0.0
+    },
+    "open_qa_expression": {
+      "total": 20,
+      "hard_rule_pass_rate": 0.75,
+      "non_tool_false_call_rate": 0.05
+    },
+    "non_tool_boundary_over_tooling": {
+      "total": 100,
+      "hard_rule_pass_rate": 0.76,
+      "non_tool_false_call_rate": 0.21
+    }
+  },
+  "by_difficulty": {
+    "medium": {
+      "total": 134,
+      "hard_rule_pass_rate": 0.6417910447761194
+    },
+    "hard": {
+      "total": 133,
+      "hard_rule_pass_rate": 0.6240601503759399
+    },
+    "easy": {
+      "total": 133,
+      "hard_rule_pass_rate": 0.6165413533834586
+    }
+  },
+  "predictions_path": "eval_results/general/20260728-144103-quant-matrix/gemma4-e2b-toolcall-r16_q4_k_m.schema.general.predictions.jsonl"
+}

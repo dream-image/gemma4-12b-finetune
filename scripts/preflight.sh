@@ -11,6 +11,8 @@ model="${1:-}"
 data_dir="${2:-}"
 output_dir="${3:-}"
 nproc_per_node="${4:-1}"
+python_bin="${PYTHON_BIN:-python3}"
+read -r -a python_cmd <<< "$python_bin"
 
 # torchrun 的进程数必须为正整数。
 if [[ ! "$nproc_per_node" =~ ^[1-9][0-9]*$ ]]; then
@@ -48,13 +50,13 @@ fi
 # torchaudio 则可能与镜像升级后的 torch ABI 不一致。两者会在导入 PEFT/Transformers 时抢先报错，
 # 因此在模型加载前卸载，避免无关的可选依赖阻断纯文本 LoRA 训练。
 for package in bitsandbytes torchaudio; do
-  if python3 -m pip show "$package" >/dev/null 2>&1; then
-    python3 -m pip uninstall -y "$package"
+  if "${python_cmd[@]}" -m pip show "$package" >/dev/null 2>&1; then
+    "${python_cmd[@]}" -m pip uninstall -y "$package"
   fi
 done
 
-# 使用实际启动训练的 python3 解释器导入依赖，防止 pip 和 python 指向不同环境。
-python3 - "$nproc_per_node" <<'PY'
+# 使用实际启动训练的 Python 解释器导入依赖，防止 pip 和 python 指向不同环境。
+"${python_cmd[@]}" - "$nproc_per_node" <<'PY'
 import importlib
 import importlib.metadata
 import importlib.util

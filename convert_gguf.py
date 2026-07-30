@@ -11,10 +11,10 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 if output_root := os.environ.get("GEMINI_DATA_OUT"):
-    DEFAULT_MODEL_DIR = Path(output_root) / "merged/gemma4-12b-it"
+    DEFAULT_MODEL_DIR = Path(output_root) / "merged/gemma4-e2b-toolcall-r16"
     DEFAULT_OUTPUT_DIR = Path(output_root) / "gguf"
 else:
-    DEFAULT_MODEL_DIR = PROJECT_ROOT / "merged/gemma4-12b-it"
+    DEFAULT_MODEL_DIR = PROJECT_ROOT / "merged/gemma4-e2b-toolcall-r16"
     DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "gguf"
 
 
@@ -33,6 +33,7 @@ def parse_args():
     )
     parser.add_argument("--quantization", default="Q4_K_M")
     parser.add_argument("--outtype", choices=("f16", "bf16"), default="f16")
+    parser.add_argument("--stem", default="")
     parser.add_argument("--skip-mmproj", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
@@ -138,7 +139,7 @@ def main():
 
     architecture = read_architecture(model_dir)
     assert_converter_supports(converter, architecture)
-    stem = "gemma4-12b"
+    stem = args.stem or model_dir.name
     f16_model = output_dir / f"{stem}-{args.outtype}.gguf"
     mmproj_model = output_dir / f"mmproj-{stem}-{args.outtype}.gguf"
     quantized = output_dir / f"{stem}-{args.quantization.lower()}.gguf"

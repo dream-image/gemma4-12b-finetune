@@ -1,0 +1,85 @@
+{
+  "version": "business_dataset_v2",
+  "seed": 20260730,
+  "source_data_dir": "/Users/hanyuye/gemma4-12b-finetune/data",
+  "output_dir": "/Users/hanyuye/Documents/Codex/2026-07-24/models-base-gemma-4-e2b-it/business_dataset_v2",
+  "policy": {
+    "get_ai_opportunity_products.limit": "only present when the user explicitly asks for a numeric count",
+    "test_policy": "test contains cleaned original test plus independent deterministic v2 cases; do not use test for training",
+    "teacher_expansion": "not included in this version"
+  },
+  "splits": {
+    "train": {
+      "total": 21170,
+      "tool_json": 15699,
+      "text_or_clarify": 5471,
+      "tools": {
+        "get_ai_opportunity_products": 5877,
+        "schedule_assistant_task": 5063,
+        "create_live_plan": 2121,
+        "favorite_opportunity_product": 1394,
+        "publish_same_product": 764,
+        "dayjs": 480
+      },
+      "schedule_task_types": {
+        "create_live_plan": 2923,
+        "recommend_ai_opportunities": 1967,
+        "general_assistant_message": 173
+      },
+      "limit_values": {
+        "3": 372,
+        "5": 246,
+        "6": 218,
+        "2": 216
+      }
+    },
+    "validation": {
+      "total": 2399,
+      "tool_json": 1757,
+      "text_or_clarify": 642,
+      "tools": {
+        "get_ai_opportunity_products": 673,
+        "schedule_assistant_task": 558,
+        "create_live_plan": 236,
+        "favorite_opportunity_product": 144,
+        "publish_same_product": 76,
+        "dayjs": 70
+      },
+      "schedule_task_types": {
+        "create_live_plan": 315,
+        "recommend_ai_opportunities": 227,
+        "general_assistant_message": 16
+      },
+      "limit_values": {
+        "3": 30,
+        "2": 27,
+        "6": 27,
+        "5": 23
+      }
+    },
+    "test": {
+      "total": 3253,
+      "tool_json": 2371,
+      "text_or_clarify": 882,
+      "tools": {
+        "get_ai_opportunity_products": 940,
+        "schedule_assistant_task": 723,
+        "create_live_plan": 358,
+        "favorite_opportunity_product": 165,
+        "publish_same_product": 95,
+        "dayjs": 90
+      },
+      "schedule_task_types": {
+        "create_live_plan": 449,
+        "recommend_ai_opportunities": 251,
+        "general_assistant_message": 23
+      },
+      "limit_values": {
+        "5": 29,
+        "6": 25,
+        "2": 24,
+        "3": 23
+      }
+    }
+  }
+}

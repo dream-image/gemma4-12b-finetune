@@ -1,0 +1,263 @@
+{
+  "model": "student-qwen2.5-1.5b-toolcall-r16:q4_k_m",
+  "total": 943,
+  "exact_match_rate": 0.4019088016967126,
+  "valid_json_when_expected_rate": 0.9585062240663901,
+  "json_exact_match_rate": 0.5214384508990318,
+  "json_exact_ignore_limit_rate": 0.5684647302904564,
+  "tool_name_exact_rate": 0.7842323651452282,
+  "arguments_exact_rate": 0.5670816044260027,
+  "category_exact_rate": 0.8173913043478261,
+  "limit_exact_rate": 0.76,
+  "non_tool_false_call_rate": 0.2636363636363636,
+  "tool_missing_rate": 0.04149377593360996,
+  "wall_seconds_per_sample_mean": 0.6078565156093205,
+  "wall_seconds_per_sample_p50": 0.554797887802124,
+  "wall_seconds_per_sample_p95": 0.9485960006713867,
+  "output_tokens_per_second": 83.02269738210708,
+  "prompt_tokens_per_second": 3810.4819666659578,
+  "load_seconds_sum": 142.109448473,
+  "error_counts": {
+    "limit_only_mismatch": 33,
+    "ok": 379,
+    "invalid_json": 30,
+    "wrong_argument_value": 38,
+    "wrong_tool": 126,
+    "extra_argument": 8,
+    "other": 160,
+    "unexpected_tool": 58,
+    "missing_argument": 111
+  },
+  "per_tool": {
+    "get_ai_opportunity_products": {
+      "total": 300,
+      "tool_name_exact_rate": 0.76,
+      "arguments_exact_rate": 0.64
+    },
+    "create_live_plan": {
+      "total": 180,
+      "tool_name_exact_rate": 1.0,
+      "arguments_exact_rate": 0.9222222222222223
+    },
+    "schedule_assistant_task": {
+      "total": 123,
+      "tool_name_exact_rate": 0.6341463414634146,
+      "arguments_exact_rate": 0.0
+    },
+    "dayjs": {
+      "total": 40,
+      "tool_name_exact_rate": 0.725,
+      "arguments_exact_rate": 0.575
+    },
+    "publish_same_product": {
+      "total": 35,
+      "tool_name_exact_rate": 0.2,
+      "arguments_exact_rate": 0.2857142857142857
+    },
+    "favorite_opportunity_product": {
+      "total": 45,
+      "tool_name_exact_rate": 1.0,
+      "arguments_exact_rate": 0.4222222222222222
+    }
+  },
+  "tool_confusion": [
+    {
+      "expected": "get_ai_opportunity_products",
+      "predicted": "get_ai_opportunity_products",
+      "count": 228
+    },
+    {
+      "expected": "create_live_plan",
+      "predicted": "create_live_plan",
+      "count": 180
+    },
+    {
+      "expected": "schedule_assistant_task",
+      "predicted": "schedule_assistant_task",
+      "count": 78
+    },
+    {
+      "expected": "favorite_opportunity_product",
+      "predicted": "favorite_opportunity_product",
+      "count": 45
+    },
+    {
+      "expected": "schedule_assistant_task",
+      "predicted": "create_live_plan",
+      "count": 44
+    },
+    {
+      "expected": "get_ai_opportunity_products",
+      "predicted": "favorite_opportunity_product",
+      "count": 37
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "dayjs",
+      "count": 29
+    },
+    {
+      "expected": "get_ai_opportunity_products",
+      "predicted": "<none>",
+      "count": 27
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "create_live_plan",
+      "count": 17
+    },
+    {
+      "expected": "get_ai_opportunity_products",
+      "predicted": "create_live_plan",
+      "count": 8
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "schedule_assistant_task",
+      "count": 8
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "publish_same_product",
+      "count": 7
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "create_same_product_live_plan",
+      "count": 3
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "create_same_product_post",
+      "count": 2
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "create_same_product_plan",
+      "count": 2
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "favorite_opportunity_product",
+      "count": 2
+    },
+    {
+      "expected": "schedule_assistant_task",
+      "predicted": "<none>",
+      "count": 1
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "dayjs_range_query",
+      "count": 1
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "dayjs_range",
+      "count": 1
+    },
+    {
+      "expected": "dayjs",
+      "predicted": "<none>",
+      "count": 1
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "<none>",
+      "count": 1
+    },
+    {
+      "expected": "publish_same_product",
+      "predicted": "create_same_product",
+      "count": 1
+    }
+  ],
+  "field_accuracy": {
+    "category": {
+      "expected": 230,
+      "exact": 188,
+      "rate": 0.8173913043478261
+    },
+    "limit": {
+      "expected": 300,
+      "exact": 228,
+      "rate": 0.76
+    },
+    "liveTitle": {
+      "expected": 180,
+      "exact": 177,
+      "rate": 0.9833333333333333
+    },
+    "date": {
+      "expected": 201,
+      "exact": 188,
+      "rate": 0.9353233830845771
+    },
+    "startTime": {
+      "expected": 180,
+      "exact": 177,
+      "rate": 0.9833333333333333
+    },
+    "duration": {
+      "expected": 191,
+      "exact": 189,
+      "rate": 0.9895287958115183
+    },
+    "scheduleType": {
+      "expected": 123,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "delay": {
+      "expected": 25,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "task": {
+      "expected": 123,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "executeAt": {
+      "expected": 28,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "recurrence": {
+      "expected": 70,
+      "exact": 0,
+      "rate": 0.0
+    },
+    "action": {
+      "expected": 85,
+      "exact": 61,
+      "rate": 0.7176470588235294
+    },
+    "time": {
+      "expected": 21,
+      "exact": 17,
+      "rate": 0.8095238095238095
+    },
+    "productId": {
+      "expected": 35,
+      "exact": 15,
+      "rate": 0.42857142857142855
+    },
+    "profileId": {
+      "expected": 35,
+      "exact": 12,
+      "rate": 0.34285714285714286
+    },
+    "opportunityId": {
+      "expected": 45,
+      "exact": 45,
+      "rate": 1.0
+    },
+    "itemId": {
+      "expected": 45,
+      "exact": 27,
+      "rate": 0.6
+    }
+  },
+  "predictions_path": "eval_results/business/student-qwen15-20260730-151335/student-qwen2.5-1.5b-toolcall-r16_q4_k_m.business.predictions.jsonl"
+}
